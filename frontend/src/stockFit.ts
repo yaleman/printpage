@@ -144,7 +144,7 @@ export function evaluateStockFit(
 				applied_orientation: selectedOrientation,
 				auto_switched_orientation: false,
 				message:
-					`The ${selectedOrientation} layout is ${selectedDimensions.width_mm} mm wide, ` +
+					`The entered design is ${selectedDimensions.width_mm} mm wide, ` +
 					`but the loaded ${describeStock(stock)} is only ${stock.stock_width_mm} mm wide.`,
 				message_level: "warning",
 			};
@@ -172,12 +172,12 @@ export function evaluateStockFit(
 				continuousChoice.applied_width_mm,
 				stock.stock_width_mm,
 			)
-				? `This ${selectedOrientation} design matches the loaded ` +
-					`${describeStock(stock)} when printed as ${continuousChoice.applied_orientation}. ` +
-					`Print output will switch to ${continuousChoice.applied_orientation} automatically.`
-				: `This ${selectedOrientation} design fits the loaded ` +
-					`${describeStock(stock)} better when printed as ${continuousChoice.applied_orientation}. ` +
-					`Print output will switch to ${continuousChoice.applied_orientation} automatically.`,
+				? `This design matches the loaded ` +
+					`${describeStock(stock)} with its artwork rotated 90°. ` +
+					`The preview represents the artwork; the printer rotates it without reflowing text.`
+				: `This design fits the loaded ` +
+					`${describeStock(stock)} better with its artwork rotated 90°. ` +
+					`The preview represents the artwork; the printer rotates it without reflowing text.`,
 			message_level: "info",
 		};
 	}
@@ -204,8 +204,8 @@ export function evaluateStockFit(
 				applied_orientation: selectedOrientation,
 				auto_switched_orientation: false,
 				message:
-					`The ${selectedOrientation} layout does not match the loaded ` +
-					`${describeStock(stock)} and may misprint.`,
+					`The entered design does not match the loaded ` +
+					`${describeStock(stock)} and cannot be printed.`,
 				message_level: "warning",
 			};
 }

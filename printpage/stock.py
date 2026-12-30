@@ -4,7 +4,6 @@ from typing import Literal
 from .models import LabelProfileInput
 
 MATCH_TOLERANCE_MM = 0.1
-CONTINUOUS_PRINT_WIDTH_TRIM_MM = 1.0
 FitMode = Literal["fits_selected", "fits_auto_switched", "cannot_fit"]
 MessageLevel = Literal["info", "warning"] | None
 
@@ -35,6 +34,8 @@ class ResolvedPrintLayout:
     auto_switched_orientation: bool
     message: str | None
     message_level: MessageLevel
+    artwork_center_x_mm: float | None = None
+    artwork_center_y_mm: float | None = None
 
 
 def alternate_orientation(orientation: str) -> str:
@@ -136,7 +137,7 @@ def resolve_stock_compatibility(
                 applied_orientation=selected_orientation,
                 auto_switched_orientation=False,
                 message=(
-                    f"The {selected_orientation} layout is {selected_width_mm:g}mm wide, but the loaded "
+                    f"The entered design is {selected_width_mm:g}mm wide, but the loaded "
                     f"{stock_description} is only {stock_width_mm:g}mm wide."
                 ),
                 message_level="warning",
@@ -154,14 +155,14 @@ def resolve_stock_compatibility(
             )
 
         match_message = (
-            f"This {selected_orientation} design matches the loaded "
-            f"{stock_description} when printed as {applied_orientation}. "
-            f"Print output will switch to {applied_orientation} automatically."
+            f"This design matches the loaded "
+            f"{stock_description} with its artwork rotated 90°. "
+            "The preview represents the artwork; the printer rotates it without reflowing text."
             if matches_dimension(applied_width_mm, stock_width_mm)
             else (
-                f"This {selected_orientation} design fits the loaded "
+                f"This design fits the loaded "
                 f"{stock_description} better when printed as {applied_orientation}. "
-                f"Print output will switch to {applied_orientation} automatically."
+                "The preview represents the artwork; the printer rotates it without reflowing text."
             )
         )
         return StockCompatibility(
@@ -196,8 +197,8 @@ def resolve_stock_compatibility(
         applied_orientation=selected_orientation,
         auto_switched_orientation=False,
         message=(
-            f"The {selected_orientation} layout does not match the loaded "
-            f"{stock_description} and may misprint."
+            f"The entered design does not match the loaded "
+            f"{stock_description} and cannot be printed."
         ),
         message_level="warning",
     )
@@ -219,40 +220,21 @@ def resolve_print_layout(
     content_width_mm, content_height_mm = oriented_dimensions(profile)
 
     if stock_is_continuous:
-        page_width_mm = content_width_mm
-        page_height_mm = content_height_mm
-        rendered_content_width_mm = content_width_mm
-        rendered_content_height_mm = content_height_mm
-        uses_page_height_for_media_width = compatibility.auto_switched_orientation
-        media_length_mm = (
-            content_width_mm if uses_page_height_for_media_width else content_height_mm
-        )
-        media_axis_value = content_height_mm if uses_page_height_for_media_width else content_width_mm
-        rendered_media_axis = stock_width_mm
-
-        if matches_dimension(media_axis_value, stock_width_mm):
-            rendered_media_axis = max(
-                stock_width_mm - CONTINUOUS_PRINT_WIDTH_TRIM_MM, 1.0
-            )
-
-        if uses_page_height_for_media_width:
-            page_height_mm = rendered_media_axis
-            rendered_content_height_mm = min(content_height_mm, rendered_media_axis)
-        else:
-            page_width_mm = rendered_media_axis
-            rendered_content_width_mm = min(content_width_mm, rendered_media_axis)
+        # Determine physical feed dimensions, not a second content layout.
+        # Printer-specific imageable area is applied after matching the PPD.
+        media_length_mm = content_width_mm if compatibility.auto_switched_orientation else content_height_mm
+        page_width_mm = stock_width_mm
+        page_height_mm = media_length_mm
     else:
         page_width_mm = stock_width_mm
         page_height_mm = stock_length_mm or content_height_mm
-        rendered_content_width_mm = content_width_mm
-        rendered_content_height_mm = content_height_mm
         media_length_mm = page_height_mm
 
     return ResolvedPrintLayout(
         page_width_mm=page_width_mm,
         page_height_mm=page_height_mm,
-        content_width_mm=rendered_content_width_mm,
-        content_height_mm=rendered_content_height_mm,
+        content_width_mm=content_width_mm,
+        content_height_mm=content_height_mm,
         media_width_mm=stock_width_mm if stock_is_continuous else page_width_mm,
         media_length_mm=media_length_mm,
         is_continuous_roll_media=stock_is_continuous,

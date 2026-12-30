@@ -152,9 +152,9 @@
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <label>
                         <span class="mb-2 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-                          <span class="app-label">Width (mm)</span>
+                          <span class="app-label">Design width (mm)</span>
                           <button type="button" id="set-width-to-printer-button" class="nav-button nav-button--secondary">
-                            🖨️ Width
+                            Use roll width
                           </button>
                         </span>
                         <input
@@ -169,9 +169,9 @@
                       </label>
                       <label>
                         <span class="mb-2 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-                          <span id="secondary-dimension-label" class="app-label">Height (mm)</span>
+                          <span id="secondary-dimension-label" class="app-label">Design height (mm)</span>
                           <button type="button" id="set-height-to-printer-button" class="nav-button nav-button--secondary">
-                            🖨️ Width
+                            Use roll width
                           </button>
                         </span>
                         <input
@@ -188,10 +188,10 @@
 
                     <div class="mt-3 grid grid-cols-1 gap-3">
                       <label>
-                        <span class="app-label">Orientation</span>
+                        <span class="app-label">Design dimensions</span>
                         <select id="orientation" name="orientation" data-autopreview class="app-input pr-8">
-                          <option value="portrait">Portrait</option>
-                          <option value="landscape">Landscape</option>
+                          <option value="portrait">As entered</option>
+                          <option value="landscape">Swap width and height</option>
                         </select>
                       </label>
                     </div>
@@ -200,7 +200,7 @@
                       <div class="rounded-lg border border-stone-200 bg-white px-3 py-2">
                         <p class="text-[11px] font-semibold text-stone-500">Loaded stock</p>
                         <p id="active-stock-summary" class="mt-1 text-sm text-stone-700">Loading printer stock...</p>
-                        <p id="stock-match-summary" class="mt-1 text-xs text-stone-500">Checking profile fit…</p>
+                        <p id="stock-match-summary" class="mt-1 text-xs text-stone-500">Checking cut length…</p>
                       </div>
                       <div
                         id="stock-warning"

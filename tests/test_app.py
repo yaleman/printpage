@@ -13,6 +13,10 @@ from printpage import models, printer, state, stock
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setattr(state, "CONFIG_PATH", tmp_path / "printpage.json")
+    monkeypatch.setattr(
+        printer, "get_queue_ppd",
+        lambda queue: Path("tests/fixtures/test-media.ppd").read_text(),
+    )
     return TestClient(printpage.app)
 
 
@@ -194,7 +198,7 @@ def test_resolve_stock_compatibility_for_continuous_and_fixed_stock() -> None:
     assert continuous_auto_switched.fit_mode == "fits_auto_switched"
     assert continuous_auto_switched.applied_orientation == "landscape"
     assert continuous_auto_switched.auto_switched_orientation is True
-    assert "switch to landscape automatically" in (
+    assert "artwork rotated 90°" in (
         continuous_auto_switched.message or ""
     )
 
@@ -224,7 +228,7 @@ def test_resolve_stock_compatibility_for_continuous_and_fixed_stock() -> None:
 
     assert fixed_mismatch.fits_loaded_stock is False
     assert fixed_mismatch.fit_mode == "cannot_fit"
-    assert "may misprint" in (fixed_mismatch.message or "")
+    assert "cannot be printed" in (fixed_mismatch.message or "")
 
 
 def test_get_api_state_seeds_default_profile_without_printer_lookup(
@@ -848,13 +852,11 @@ def test_print_continuous_stock_prefers_full_roll_width_for_transposed_profile(
             return completed(
                 cmd,
                 stdout=(
-                    "PageSize/Media Size: *62x29 62X1 62x100\n"
+                    "PageSize/Media Size: *62x29 62X1 62x100 BrL40 BrL350 BrL29\n"
                     "BrCutLabel/Cut Label: *1 2 3\n"
                     "BrPriority/Quality: BrSpeed *BrQuality\n"
                 ),
             )
-        if cmd[:4] == ["sudo", "/usr/sbin/lpadmin", "-p", "QL700"]:
-            return completed(cmd, stdout="applied\n")
         if cmd[:2] == ["lp", "-d"]:
             return completed(cmd, stdout="request id is QL700-1\n")
         raise AssertionError(f"Unexpected command: {cmd}")
@@ -868,20 +870,17 @@ def test_print_continuous_stock_prefers_full_roll_width_for_transposed_profile(
     )
 
     assert response.status_code == 200
-    assert "size: 40mm 61mm;" in captured["html"]
+    assert len(commands) == 2
+    assert "size: 62mm 40mm;" in captured["html"]
     assert "width: 40mm;" in captured["html"]
-    assert "height: 61mm;" in captured["html"]
-    assert "label--rotated" not in captured["html"]
-    assert "PageSize=62x40" in commands[1]
-    assert "media=62x40" in commands[1]
-    assert "orientation-requested=4" in commands[1]
+    assert "height: 59mm;" in captured["html"]
+    assert "rotate(90deg)" in captured["html"]
+    assert "PageSize=BrL40" in commands[1]
+    assert "orientation-requested=3" in commands[1]
     assert_neutral_print_options(commands[1])
-    assert "media=62x40" in commands[2]
-    assert "orientation-requested=4" in commands[2]
-    assert_neutral_print_options(commands[2])
 
 
-def test_print_continuous_stock_trims_exact_roll_width_by_one_mm(
+def test_print_continuous_stock_respects_imageable_roll_width(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -907,13 +906,11 @@ def test_print_continuous_stock_trims_exact_roll_width_by_one_mm(
             return completed(
                 cmd,
                 stdout=(
-                    "PageSize/Media Size: *62x29 62X1 62x100\n"
+                    "PageSize/Media Size: *62x29 62X1 62x100 BrL40 BrL350 BrL29\n"
                     "BrCutLabel/Cut Label: *1 2 3\n"
                     "BrPriority/Quality: BrSpeed *BrQuality\n"
                 ),
             )
-        if cmd[:4] == ["sudo", "/usr/sbin/lpadmin", "-p", "QL700"]:
-            return completed(cmd, stdout="applied\n")
         if cmd[:2] == ["lp", "-d"]:
             return completed(cmd, stdout="request id is QL700-1\n")
         raise AssertionError(f"Unexpected command: {cmd}")
@@ -927,16 +924,13 @@ def test_print_continuous_stock_trims_exact_roll_width_by_one_mm(
     )
 
     assert response.status_code == 200
-    assert "size: 61mm 40mm;" in captured["html"]
-    assert "width: 61mm;" in captured["html"]
+    assert len(commands) == 2
+    assert "size: 62mm 40mm;" in captured["html"]
+    assert "width: 59mm;" in captured["html"]
     assert "height: 40mm;" in captured["html"]
-    assert "PageSize=62x40" in commands[1]
-    assert "media=62x40" in commands[1]
+    assert "PageSize=BrL40" in commands[1]
     assert "orientation-requested=3" in commands[1]
     assert_neutral_print_options(commands[1])
-    assert "media=62x40" in commands[2]
-    assert "orientation-requested=3" in commands[2]
-    assert_neutral_print_options(commands[2])
 
 
 def test_print_uses_explicit_landscape_orientation_without_auto_rotation(
@@ -963,13 +957,11 @@ def test_print_uses_explicit_landscape_orientation_without_auto_rotation(
             return completed(
                 cmd,
                 stdout=(
-                    "PageSize/Media Size: *62x29 62X1 62x100\n"
+                    "PageSize/Media Size: *62x29 62X1 62x100 BrL40 BrL350 BrL29\n"
                     "BrCutLabel/Cut Label: *1 2 3\n"
                     "BrPriority/Quality: BrSpeed *BrQuality\n"
                 ),
             )
-        if cmd[:4] == ["sudo", "/usr/sbin/lpadmin", "-p", "QL700"]:
-            return completed(cmd, stdout="applied\n")
         if cmd[:2] == ["lp", "-d"]:
             return completed(cmd, stdout="request id is QL700-1\n")
         raise AssertionError(f"Unexpected command: {cmd}")
@@ -1376,13 +1368,11 @@ def test_print_applies_profile_then_submits_lp_job(
             return completed(
                 cmd,
                 stdout=(
-                    "PageSize/Media Size: *62x29 62X1 62x100\n"
+                    "PageSize/Media Size: *62x29 62X1 62x100 BrL40 BrL350 BrL29\n"
                     "BrCutLabel/Cut Label: *1 2 3\n"
                     "BrPriority/Quality: BrSpeed *BrQuality\n"
                 ),
             )
-        if cmd[:4] == ["sudo", "/usr/sbin/lpadmin", "-p", "QL700"]:
-            return completed(cmd, stdout="applied\n")
         if cmd[:2] == ["lp", "-d"]:
             return completed(cmd, stdout="request id is QL700-1\n")
         raise AssertionError(f"Unexpected command: {cmd}")
@@ -1393,38 +1383,15 @@ def test_print_applies_profile_then_submits_lp_job(
     response = client.post("/print", json=default_profile_payload(quantity=3))
 
     assert response.status_code == 200
+    assert len(commands) == 2
     assert response.json()["queue"] == "QL700"
     assert commands[0] == ["lpoptions", "-p", "QL700", "-l"]
-    assert commands[1] == [
-        "sudo",
-        "/usr/sbin/lpadmin",
-        "-p",
-        "QL700",
+    assert commands[1][0:4] == ["lp", "-d", "QL700", "-n"]
+    assert commands[1][4] == "3"
+    assert commands[1][5:15] == [
         "-o",
         "PageSize=62x29",
         "-o",
-        "media=62x29",
-        "-o",
-        "orientation-requested=3",
-        "-o",
-        "fit-to-page=false",
-        "-o",
-        "scaling=100",
-        "-o",
-        "number-up=1",
-        "-o",
-        "BrCutLabel=1",
-        "-o",
-        "BrCutAtEnd=ON",
-        "-o",
-        "BrPriority=BrQuality",
-    ]
-    assert commands[2][0:4] == ["lp", "-d", "QL700", "-n"]
-    assert commands[2][4] == "3"
-    assert commands[2][5:15] == [
-        "-o",
-        "media=62x29",
-        "-o",
         "orientation-requested=3",
         "-o",
         "fit-to-page=false",
@@ -1433,7 +1400,7 @@ def test_print_applies_profile_then_submits_lp_job(
         "-o",
         "number-up=1",
     ]
-    assert commands[2][15:21] == [
+    assert commands[1][15:21] == [
         "-o",
         "BrCutLabel=1",
         "-o",
@@ -1454,14 +1421,9 @@ def test_print_supports_quality_option_named_quality(
             return completed(
                 cmd,
                 stdout=(
-                    "BrCutLabel/Cut Label: *1 2\nQuality/Quality: *BrSpeed BrQuality\n"
+                    "PageSize/Media Size: *62x29\nBrCutLabel/Cut Label: *1 2\nQuality/Quality: *BrSpeed BrQuality\n"
                 ),
             )
-        if cmd[:4] == ["sudo", "/usr/sbin/lpadmin", "-p", "QL700"]:
-            assert "orientation-requested=3" in cmd
-            assert_neutral_print_options(cmd)
-            assert cmd[-1] == "Quality=BrSpeed"
-            return completed(cmd, stdout="applied\n")
         if cmd[:2] == ["lp", "-d"]:
             assert "orientation-requested=3" in cmd
             assert_neutral_print_options(cmd)
@@ -1505,13 +1467,11 @@ def test_print_auto_switches_continuous_stock_to_fit_loaded_roll(
             return completed(
                 cmd,
                 stdout=(
-                    "PageSize/Media Size: *62x29 62X1 62x100\n"
+                    "PageSize/Media Size: *62x29 62X1 62x100 BrL40 BrL350 BrL29\n"
                     "BrCutLabel/Cut Label: *1 2 3\n"
                     "BrPriority/Quality: BrSpeed *BrQuality\n"
                 ),
             )
-        if cmd[:4] == ["sudo", "/usr/sbin/lpadmin", "-p", "QL700"]:
-            return completed(cmd, stdout="applied\n")
         if cmd[:2] == ["lp", "-d"]:
             return completed(cmd, stdout="request id is QL700-1\n")
         raise AssertionError(f"Unexpected command: {cmd}")
@@ -1525,38 +1485,15 @@ def test_print_auto_switches_continuous_stock_to_fit_loaded_roll(
     )
 
     assert response.status_code == 200
-    assert "size: 350mm 61mm;" in captured["html"]
+    assert len(commands) == 2
+    assert "size: 62mm 350mm;" in captured["html"]
     assert "width: 350mm;" in captured["html"]
-    assert "height: 61mm;" in captured["html"]
-    assert commands[1] == [
-        "sudo",
-        "/usr/sbin/lpadmin",
-        "-p",
-        "QL700",
+    assert "height: 59mm;" in captured["html"]
+    assert commands[1][5:15] == [
         "-o",
-        "PageSize=62x350",
+        "PageSize=BrL350",
         "-o",
-        "media=62x350",
-        "-o",
-        "orientation-requested=4",
-        "-o",
-        "fit-to-page=false",
-        "-o",
-        "scaling=100",
-        "-o",
-        "number-up=1",
-        "-o",
-        "BrCutLabel=1",
-        "-o",
-        "BrCutAtEnd=ON",
-        "-o",
-        "BrPriority=BrQuality",
-    ]
-    assert commands[2][5:15] == [
-        "-o",
-        "media=62x350",
-        "-o",
-        "orientation-requested=4",
+        "orientation-requested=3",
         "-o",
         "fit-to-page=false",
         "-o",
@@ -1564,7 +1501,7 @@ def test_print_auto_switches_continuous_stock_to_fit_loaded_roll(
         "-o",
         "number-up=1",
     ]
-    assert commands[2][15:21] == [
+    assert commands[1][15:21] == [
         "-o",
         "BrCutLabel=1",
         "-o",
@@ -1601,13 +1538,11 @@ def test_print_prefers_exact_roll_width_when_both_continuous_orientations_fit(
             return completed(
                 cmd,
                 stdout=(
-                    "PageSize/Media Size: *62x29 61.98X1 62X1 62x100\n"
+                    "PageSize/Media Size: *62x29 61.98X1 62X1 62x100 BrL22\n"
                     "BrCutLabel/Cut Label: *1 2 3\n"
                     "BrPriority/Quality: BrSpeed *BrQuality\n"
                 ),
             )
-        if cmd[:4] == ["sudo", "/usr/sbin/lpadmin", "-p", "QL700"]:
-            return completed(cmd, stdout="applied\n")
         if cmd[:2] == ["lp", "-d"]:
             return completed(cmd, stdout="request id is QL700-1\n")
         raise AssertionError(f"Unexpected command: {cmd}")
@@ -1621,16 +1556,13 @@ def test_print_prefers_exact_roll_width_when_both_continuous_orientations_fit(
     )
 
     assert response.status_code == 200
-    assert "size: 22mm 60.98mm;" in captured["html"]
+    assert len(commands) == 2
+    assert "size: 61.98mm 22mm;" in captured["html"]
     assert "width: 22mm;" in captured["html"]
-    assert "height: 60.98mm;" in captured["html"]
-    assert "PageSize=61.98x22" in commands[1]
-    assert "media=61.98x22" in commands[1]
-    assert "orientation-requested=4" in commands[1]
+    assert "height: 58.98mm;" in captured["html"]
+    assert "PageSize=BrL22" in commands[1]
+    assert "orientation-requested=3" in commands[1]
     assert_neutral_print_options(commands[1])
-    assert "media=61.98x22" in commands[2]
-    assert "orientation-requested=4" in commands[2]
-    assert_neutral_print_options(commands[2])
 
 
 def test_print_sets_landscape_orientation_request_for_landscape_jobs(
@@ -1655,13 +1587,11 @@ def test_print_sets_landscape_orientation_request_for_landscape_jobs(
             return completed(
                 cmd,
                 stdout=(
-                    "PageSize/Media Size: *62x29 62X1 62x100\n"
+                    "PageSize/Media Size: *62x29 62X1 62x100 BrL40 BrL350 BrL29\n"
                     "BrCutLabel/Cut Label: *1 2 3\n"
                     "BrPriority/Quality: BrSpeed *BrQuality\n"
                 ),
             )
-        if cmd[:4] == ["sudo", "/usr/sbin/lpadmin", "-p", "QL700"]:
-            return completed(cmd, stdout="applied\n")
         if cmd[:2] == ["lp", "-d"]:
             return completed(cmd, stdout="request id is QL700-1\n")
         raise AssertionError(f"Unexpected command: {cmd}")
@@ -1680,13 +1610,10 @@ def test_print_sets_landscape_orientation_request_for_landscape_jobs(
     )
 
     assert response.status_code == 200
-    assert "PageSize=62x40" in commands[1]
-    assert "media=62x40" in commands[1]
+    assert len(commands) == 2
+    assert "PageSize=BrL40" in commands[1]
     assert "orientation-requested=3" in commands[1]
     assert_neutral_print_options(commands[1])
-    assert "media=62x40" in commands[2]
-    assert "orientation-requested=3" in commands[2]
-    assert_neutral_print_options(commands[2])
 
 
 def test_print_rejects_unsupported_cut_value(

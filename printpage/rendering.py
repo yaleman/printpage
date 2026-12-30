@@ -191,6 +191,9 @@ def render_label_html(profile: LabelProfileInput, layout: ResolvedPrintLayout) -
     content_inset = border_inset + border_thickness + 0.75 if border.enabled else 0.0
     return template.render(
         rows=label_rows(profile, layout, content_inset),
+        rotate_artwork=layout.auto_switched_orientation,
+        artwork_center_x_mm=mm_to_css((layout.artwork_center_x_mm if layout.artwork_center_x_mm is not None else layout.page_width_mm / 2) - layout.content_width_mm / 2),
+        artwork_center_y_mm=mm_to_css((layout.artwork_center_y_mm if layout.artwork_center_y_mm is not None else layout.page_height_mm / 2) - layout.content_height_mm / 2),
         border=border,
         border_inset_mm=mm_to_css(border_inset),
         border_thickness_mm=mm_to_css(border_thickness),

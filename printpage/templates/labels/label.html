@@ -24,7 +24,10 @@
     .label {
       width: {{ content_width_mm }}mm;
       height: {{ content_height_mm }}mm;
-      position: relative;
+      position: absolute;
+      top: {{ artwork_center_y_mm }}mm;
+      left: {{ artwork_center_x_mm }}mm;
+      {% if rotate_artwork %}transform: rotate(90deg);{% endif %}
       overflow: hidden;
       box-sizing: border-box;
     }

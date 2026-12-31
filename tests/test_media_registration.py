@@ -170,3 +170,52 @@ def test_real_driver_swapped_design_rotates_artwork_once(short_label, monkeypatc
     assert captured[-1] == captured[-2]
     assert captured[-1].count("rotate(90deg)") == 1
     assert "orientation-requested=3" in commands[-1]
+
+
+@pytest.mark.parametrize("orientation", ["portrait", "landscape"])
+@pytest.mark.parametrize("form_key", [FORM, "62x29"])
+def test_heading_fits_imageable_area(short_label, orientation, form_key):
+    from weasyprint import HTML
+
+    from printpage import models, stock
+
+    form = next(f for f in printer.parse_media_forms(REGISTERED_PPD) if f.key == form_key)
+    short_label.update(
+        orientation=orientation,
+        height_mm=15 if form_key == FORM else 29,
+        rows=[{"text": "1234-567-8901\nGRILPLATS 1234", "level": "h2", "alignment": "center"}],
+    )
+    profile = models.LabelProfileInput.model_validate(short_label)
+    if form_key == "62x29" and orientation == "landscape":
+        # A fixed label requires the selected orientation to match its feed.
+        profile.width_mm, profile.height_mm = 29, 62
+    layout = stock.resolve_print_layout(
+        profile, stock_width_mm=62, stock_is_continuous=form_key == FORM, stock_length_mm=29,
+    )
+    layout = printer.layout_on_media(layout, form)
+    html = printpage.render_label_html(profile, layout)
+    document = HTML(string=html).render()
+    assert len(document.pages) == 1
+    lines = [b for b in document.pages[0]._page_box.descendants(placeholders=True) if type(b).__name__ == "LineBox"]
+    text = "".join(b.text for line in lines for b in line.children if hasattr(b, "text"))
+    assert text.replace(" ", "") == "1234-567-8901GRILPLATS1234"
+    assert len(lines) >= 2
+    px = printpage.rendering.CSS_PIXELS_PER_MM
+    assert sum(line.height for line in lines) <= (layout.content_height_mm - 1) * px
+    assert max(line.width for line in lines) <= (layout.content_width_mm - 2) * px
+    if not layout.auto_switched_orientation:
+        assert len(lines) == 2
+        assert lines[0].style["font_size"] == pytest.approx((10 if form_key == FORM else 16) * 96 / 72)
+    assert document.write_pdf().startswith(b"%PDF")
+
+
+def test_impossible_border_stops_submission(short_label, monkeypatch):
+    short_label["border"] = {"enabled": True, "inset_mm": 5}
+    monkeypatch.setattr(printer, "get_queue_ppd", lambda _: REGISTERED_PPD)
+    monkeypatch.setattr(printer, "get_queue_choices", lambda _: printer.parse_lpoptions_choices(
+        CHOICES.replace("*62X1", f"*62X1 {FORM}")
+    ))
+    monkeypatch.setattr(printer, "run_command", lambda cmd: pytest.fail(str(cmd)))
+    client = TestClient(printpage.app)
+    for path in ("/labels.pdf", "/print"):
+        assert client.post(path, json=short_label).status_code == 400

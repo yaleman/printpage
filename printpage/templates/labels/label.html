@@ -24,7 +24,10 @@
     .label {
       width: {{ content_width_mm }}mm;
       height: {{ content_height_mm }}mm;
-      position: relative;
+      position: absolute;
+      top: {{ artwork_center_y_mm }}mm;
+      left: {{ artwork_center_x_mm }}mm;
+      {% if rotate_artwork %}transform: rotate(90deg);{% endif %}
       overflow: hidden;
       box-sizing: border-box;
     }
@@ -41,17 +44,12 @@
       pointer-events: none;
     }
 
-    .rows {
+    .slot {
       position: absolute;
-      top: {{ content_inset_mm }}mm;
-      right: {{ content_inset_mm }}mm;
-      bottom: {{ content_inset_mm }}mm;
-      left: {{ content_inset_mm }}mm;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-evenly;
-      gap: 1mm;
-      overflow: hidden;
+      left: {{ horizontal_inset_mm }}mm;
+      /* Lay out above the page before translating. WeasyPrint paginates
+         before rotation, even when the rotated row fits the short feed. */
+      top: -{{ content_height_mm }}mm;
     }
 
     .row {
@@ -60,34 +58,6 @@
       white-space: pre-wrap;
       overflow-wrap: anywhere;
       line-height: 1.1;
-    }
-
-    .row--normal {
-      font-size: 8pt;
-    }
-
-    .row--h1 {
-      font-size: 20pt;
-    }
-
-    .row--h2 {
-      font-size: 16pt;
-    }
-
-    .row--h3 {
-      font-size: 13pt;
-    }
-
-    .row--h4 {
-      font-size: 11pt;
-    }
-
-    .row--h5 {
-      font-size: 9pt;
-    }
-
-    .row--h6 {
-      font-size: 8pt;
     }
 
     .row--dynamic {
@@ -125,11 +95,11 @@
                 {% if border.enabled %}
                 <div class="border"></div>
                 {% endif %}
-                <div class="rows">
-                    {% for row in rows %}
-                    <div class="row row--{{ row.level }} row--{{ row.alignment }}{% if row.bold %} row--bold{% endif %}{% if row.italic %} row--italic{% endif %}"{% if row.dynamic_font_size_pt %} style="font-size: {{ row.dynamic_font_size_pt }}pt;"{% endif %}>{{ row.text }}</div>
-                    {% endfor %}
+                {% for row in rows %}
+                <div class="slot" style="transform: translateY({{ content_height_mm }}mm) translateY({{ row.center_mm }}mm) translateY(-50%); width: {{ row.width_mm }}mm;">
+                    <div class="row row--{{ row.level }} row--{{ row.alignment }}{% if row.bold %} row--bold{% endif %}{% if row.italic %} row--italic{% endif %}" style="font-size: {{ row.font_size_pt }}pt;">{{ row.text }}</div>
                 </div>
+                {% endfor %}
             </div>
         </div>
     </body>

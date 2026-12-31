@@ -43,9 +43,9 @@ Keep this flow obvious. Avoid adding extra service layers unless the code actual
 - The target printer is a Brother label printer behind CUPS.
 - The queue name is currently hard-coded as `Brother_QL700`.
 - Production assumptions are Linux-specific even if local development happens elsewhere.
-- The deployed service user is expected to have passwordless `sudo` for `/usr/sbin/lpadmin`.
-- Treat `lp`, `lpadmin`, `lpstat`, and `lpoptions` as required runtime commands.
-- It is acceptable for printer configuration changes to call `sudo /usr/sbin/lpadmin ...` directly.
+- Treat `lp`, `lpstat`, and `lpoptions` as required runtime commands.
+- Never change queue defaults per job. Resolve the actual PPD form and its imageable area; use an explicit job PageSize.
+- Automatic Brother_QL700 continuous media registration must use the bounded root-owned helper described in README, never direct web application access to the vendor tool or lpadmin.
 - If you make printer configuration configurable, prefer a single environment variable over a config system.
 - Preserve straightforward `subprocess.run(...)` usage for `lp` unless there is a concrete reason to change it.
 

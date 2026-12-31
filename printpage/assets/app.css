@@ -210,11 +210,27 @@
 
 @media (width < 64rem) {
   .app-header {
-    @apply gap-2 px-3;
+    @apply gap-1.5 px-2 py-1.5;
+  }
+
+  .app-header .queue-indicator {
+    @apply min-w-0 px-2 py-1 text-center wrap-anywhere;
+  }
+
+  /* Avoid focus zoom in mobile Safari without limiting user zoom. */
+  .app-input,
+  #row-text {
+    @apply min-w-0 text-base;
+  }
+
+  #row-list,
+  #general-status,
+  #preview-status {
+    @apply wrap-anywhere;
   }
 
   .app-header__brand {
-    @apply gap-2;
+    @apply gap-1.5;
   }
 
   .app-header__profile-slot {
@@ -222,7 +238,7 @@
   }
 
   .app-header__menu-button {
-    @apply inline-flex;
+    @apply inline-flex shrink-0;
   }
 
   .app-header__desktop-only {
@@ -230,7 +246,7 @@
   }
 
   .app-header__actions .nav-button {
-    @apply px-2.5 text-xs;
+    @apply px-2 text-xs;
   }
 
   .app-header__actions {

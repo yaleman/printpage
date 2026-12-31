@@ -9,7 +9,7 @@
     <script defer src="/static/app.js"></script>
   </head>
   <body class="h-screen overflow-hidden">
-    <div class="flex h-screen flex-col">
+    <div class="flex h-dvh flex-col">
       <header class="app-header">
         <div class="app-header__brand">
           <button
@@ -25,7 +25,9 @@
               <path d="M2.5 12h11"></path>
             </svg>
           </button>
-          <h1 class="app-heading-2">Label editor</h1>
+          <h1 class="app-heading-2 max-lg:sr-only">Label editor</h1>
+          <span id="compact-queue-status" role="status" aria-label="Print queue"
+                data-state="loading" class="queue-indicator font-semibold lg:hidden">Checking...</span>
         </div>
 
         <div id="desktop-profile-slot" class="app-header__profile-slot">
@@ -102,10 +104,10 @@
         </div>
       </aside>
 
-      <main class="min-h-0 flex-1 overflow-hidden p-3">
+      <main class="min-h-0 flex-1 overflow-hidden p-2 lg:p-3">
         <div class="editor-layout">
           <section class="panel-card flex min-h-0 flex-col overflow-hidden">
-            <div class="flex items-center justify-end border-b border-stone-200 px-4 py-3">
+            <div class="flex items-center justify-end border-b border-stone-200 p-2 lg:px-4 lg:py-3">
               <div class="flex gap-1 rounded-lg border border-stone-200 bg-stone-100 p-1">
                 <button
                   type="button"
@@ -152,9 +154,9 @@
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <label>
                         <span class="mb-2 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-                          <span class="app-label">Width (mm)</span>
+                          <span class="app-label">Design width (mm)</span>
                           <button type="button" id="set-width-to-printer-button" class="nav-button nav-button--secondary">
-                            🖨️ Width
+                            Use roll width
                           </button>
                         </span>
                         <input
@@ -169,9 +171,9 @@
                       </label>
                       <label>
                         <span class="mb-2 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-                          <span id="secondary-dimension-label" class="app-label">Height (mm)</span>
+                          <span id="secondary-dimension-label" class="app-label">Design height (mm)</span>
                           <button type="button" id="set-height-to-printer-button" class="nav-button nav-button--secondary">
-                            🖨️ Width
+                            Use roll width
                           </button>
                         </span>
                         <input
@@ -188,10 +190,10 @@
 
                     <div class="mt-3 grid grid-cols-1 gap-3">
                       <label>
-                        <span class="app-label">Orientation</span>
+                        <span class="app-label">Design dimensions</span>
                         <select id="orientation" name="orientation" data-autopreview class="app-input pr-8">
-                          <option value="portrait">Portrait</option>
-                          <option value="landscape">Landscape</option>
+                          <option value="portrait">As entered</option>
+                          <option value="landscape">Swap width and height</option>
                         </select>
                       </label>
                     </div>
@@ -200,7 +202,7 @@
                       <div class="rounded-lg border border-stone-200 bg-white px-3 py-2">
                         <p class="text-[11px] font-semibold text-stone-500">Loaded stock</p>
                         <p id="active-stock-summary" class="mt-1 text-sm text-stone-700">Loading printer stock...</p>
-                        <p id="stock-match-summary" class="mt-1 text-xs text-stone-500">Checking profile fit…</p>
+                        <p id="stock-match-summary" class="mt-1 text-xs text-stone-500">Checking cut length…</p>
                       </div>
                       <div
                         id="stock-warning"

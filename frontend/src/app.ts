@@ -22,7 +22,6 @@ import {
 	type ActiveStock,
 	effectiveDimensions,
 	evaluateStockFit,
-	MATCH_TOLERANCE_MM,
 } from "./stockFit";
 
 configureApiClient();
@@ -148,6 +147,7 @@ const previewMeta = requireElement<HTMLElement>("preview-meta");
 const queueStatusIndicator = requireElement<HTMLElement>(
 	"queue-status-indicator",
 );
+const compactQueueStatus = requireElement<HTMLElement>("compact-queue-status");
 const queueStatusText = requireElement<HTMLElement>("queue-status-text");
 const rowList = requireElement<HTMLElement>("row-list");
 const addRowButton = requireElement<HTMLButtonElement>("add-row-button");
@@ -258,7 +258,13 @@ function setQueueStatusIndicator(
 	message: string,
 	state: "loading" | "idle" | "queued" | "offline" | "error",
 	title = "",
+	compactMessage = message,
 ): void {
+	compactQueueStatus.dataset.state = state;
+	compactQueueStatus.title = title;
+	if (compactQueueStatus.textContent !== compactMessage) {
+		compactQueueStatus.textContent = compactMessage;
+	}
 	queueStatusIndicator.dataset.state = state;
 	queueStatusIndicator.title = title;
 	queueStatusText.textContent = message;
@@ -285,6 +291,7 @@ function renderQueueStatus(status: QueueStatus): void {
 		message,
 		!isOnline ? "offline" : queuedJobs === 0 ? "idle" : "queued",
 		titleParts.join(" "),
+		!isOnline ? "Offline" : queuedJobs ? `${queuedJobs} Queued` : "Online",
 	);
 }
 
@@ -406,9 +413,7 @@ function describeStock(stock: ActiveStock): string {
 }
 
 function updateDimensionLabels(): void {
-	secondaryDimensionLabel.textContent = activeStock.stock_is_continuous
-		? "Length (mm)"
-		: "Height (mm)";
+	secondaryDimensionLabel.textContent = "Design height (mm)";
 }
 
 function setDimensionToPrinterWidth(targetInput: HTMLInputElement): void {
@@ -446,18 +451,15 @@ function updateStockIndicators(
 ): void {
 	const stockFit = evaluateStockFit(profile, activeStock);
 	const effective = effectiveDimensions(profile);
+	const physicalLength = stockFit.auto_switched_orientation
+		? effective.width_mm
+		: effective.height_mm;
 	activeStockSummaryEl.textContent = describeStock(activeStock);
-	stockMatchSummaryEl.textContent = activeStock.stock_is_continuous
-		? stockFit.fit_mode === "fits_selected"
-			? effective.width_mm < activeStock.stock_width_mm - MATCH_TOLERANCE_MM
-				? `This ${profile.orientation} design is narrower than the loaded roll and will leave unused width.`
-				: ""
-			: stockFit.fit_mode === "fits_auto_switched"
-				? ""
-				: "The selected orientation is too wide for the loaded roll."
-		: stockFit.fits_loaded_stock
-			? ""
-			: "Loaded stock may not match this design.";
+	stockMatchSummaryEl.textContent = stockFit.fits_loaded_stock
+		? activeStock.stock_is_continuous
+			? `Cut: ${formatMm(activeStock.stock_width_mm)} × ${formatMm(physicalLength)} mm (roll width × feed length)${stockFit.auto_switched_orientation ? "; artwork rotated 90° to fit." : "."}`
+			: `Fixed label: ${formatMm(activeStock.stock_width_mm)} × ${formatMm(activeStock.stock_length_mm)} mm.`
+		: "Printing blocked: design does not fit loaded stock.";
 	setStockNotice(stockFit.message, stockFit.message_level);
 }
 
@@ -825,7 +827,19 @@ async function previewPdf({
 		currentPdfBlobUrl = URL.createObjectURL(blob);
 		previewFrame.src = currentPdfBlobUrl;
 		previewFrame.classList.remove("invisible");
-		setPreviewStatus("Preview synced.");
+		const mode = response.headers["x-printpage-preview"];
+		const width = Number(response.headers["x-printpage-width"]);
+		const length = Number(response.headers["x-printpage-length"]);
+		if (Number.isFinite(width) && Number.isFinite(length)) {
+			previewMeta.textContent = `${formatMm(width)} × ${formatMm(length)} mm / Qty ${payload.quantity ?? 1}`;
+		}
+		setPreviewStatus(
+			mode === "registered"
+				? "Print preview synced."
+				: mode === "estimated"
+					? "Estimated print preview (media not yet registered)."
+					: "Design preview only (printer size not verified).",
+		);
 		setPreviewOverlay("", false, false);
 	} catch (error) {
 		if (isCanceledError(error) || token !== previewRequestToken) {
@@ -914,7 +928,7 @@ async function selectProfile(profileId: string): Promise<void> {
 }
 
 async function printLabel(): Promise<void> {
-	setStatus("Applying printer settings and sending job...");
+	setStatus("Checking label size and sending job...");
 
 	try {
 		const response = await printLabelPrintPost({

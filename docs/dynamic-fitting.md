@@ -6,9 +6,10 @@
 
 1. Request data is validated into a `LabelProfileInput`.
 2. `printpage/rendering.py` resolves label dimensions from the selected stock layout.
-3. `label_rows()` assigns a font size to every `dynamic` row.
-4. `templates/labels/label.html` renders simple CSS with that explicit `font-size`.
-5. WeasyPrint renders the same HTML to PDF for preview and print submission.
+3. `label_rows()` divides the imageable design into equal-height rows with 1 mm gaps. Text stays at least 0.5 mm inside the top and bottom and 1 mm inside the sides. An enabled border sits at least 0.5 mm inside the imageable rectangle and reserves an extra 0.75 mm between its inner edge and the text.
+4. Headings and normal text keep their requested sizes as upper limits. WeasyPrint measures explicit newlines and wrapping at the final row width, summing all line heights. Dynamic text stays on one line. If even 1 pt cannot fit, preview and print return a validation error.
+5. `templates/labels/label.html` renders simple CSS with that explicit `font-size`.
+6. WeasyPrint renders the same HTML to PDF for preview and print submission.
 
 ## Dynamic Measurement
 

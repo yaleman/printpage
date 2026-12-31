@@ -11,7 +11,6 @@ It may have gotten a little out of hand.
 - A configured printer queue
 - Required CUPS commands available in `PATH` or at their system locations:
   - `lp`
-  - `lpadmin`
   - `lpstat`
   - `lpoptions`
 
@@ -82,35 +81,46 @@ Dynamic rows are fitted server-side before `templates/labels/label.html` is rend
 
 ## Printer Administration
 
-The app is designed to manage a local CUPS printer queue.
+The application reads CUPS queue options and the actual PPD's paper dimensions
+and imageable area. It submits each job with an explicitly advertised
+`PageSize` key and portrait feed orientation; the prepared PDF rotates artwork
+as needed. Queue defaults are **not** changed per print. The preview uses the
+same physical dimensions and margins as a registered form, and identifies an
+estimated or design-only preview when the driver cannot be verified.
 
-- Configuration reads use `lpstat` and `lpoptions`.
-- Print submission uses `lp`.
-- Configuration apply uses `sudo /usr/sbin/lpadmin`.
-- The app assumes these commands can run non-interactively.
+Brother's Linux driver distinguishes die-cut labels (`62x29`, `62x100`) from
+continuous roll stock (`62X1`, custom `BrL…` keys). A numeric size such as
+`62x15` is not a valid arbitrary media key for its fixed-size PPD and can
+silently produce a 100 mm label. The supported procedure is
+[Brother's paper-size tool](https://support.brother.com/g/b/sp/faqend.aspx?c=au&faqid=faqp00100409_000&lang=en&prod=lpql700eas).
+The QL-700 [specifications](https://support.brother.com/g/b/spec.aspx?c=au&lang=en&prod=lpql700eas)
+limit printing width to 59 mm and length to 12.7–1000 mm.
 
-That means the deployed service user must have passwordless `sudo` for the required administrative command instead of prompting for a password at request time.
+### Automatic continuous media registration
 
-Example `lpadmin` command shape used for Brother label settings:
-
-```sh
-sudo lpadmin -p Brother_QL700 \
-  -o PageSize=62x29 \
-  -o media=62x29 \
-  -o BrCutLabel=1 \
-  -o BrCutAtEnd=ON
-```
-
-## Sudoers Setup
-
-The intended setup is a narrowly scoped sudoers rule for `lpadmin`, not blanket sudo access.
-
-Example:
+For the existing `Brother_QL700` queue only, install
+`scripts/printpage-register-media` as root-owned
+`/usr/local/sbin/printpage-register-media` (0755), outside the application
+service's writable directory. Give the dedicated service account narrowly
+scoped passwordless access to that helper, **not** the vendor tool or a shell:
 
 ```sudoers
-printpage ALL=(root) NOPASSWD: /usr/sbin/lpadmin
+printpage ALL=(root) NOPASSWD: /usr/local/sbin/printpage-register-media
 ```
 
-Replace `printpage` with the actual service user account that runs the app.
+The helper accepts exactly two integer arguments (a supported roll width and
+13–1000 mm feed length); it does not accept a queue or media name. It validates
+the live driver and root-owned, non-group/world-writable inputs, takes an
+exclusive lock, uses the installed Brother tool in a private Linux mount
+namespace, and atomically installs only verified media data. This avoids the
+vendor tool's permissive file modes on the live system. The VM must permit
+private mount namespaces and the driver data directory must be root-owned and
+0755, data files not group/world-writable. Deploy this through the host's
+configuration management system and verify the printer remains functional.
 
-Humans setting up the host need this because the web app queries printer state directly and applies printer defaults through CUPS from HTTP requests. Without passwordless `sudo`, config updates would block on an interactive password prompt and fail.
+The app registers only on explicit Print, and only if the exact size is
+missing; it then re-reads CUPS options and the PPD, and aborts on any failure.
+No print is sent without an exact registered form. Existing named forms
+require no privileged action. Fixed/die-cut stock and other queues never
+trigger automatic registration. No service restart or background jobs are
+created by the helper.

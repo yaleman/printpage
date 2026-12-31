@@ -15,10 +15,11 @@ from .models import (
     QueueStatus,
 )
 from .printer import (
-    apply_profile_to_printer,
     get_available_queues,
     get_queue_choices,
     get_queue_defaults,
+    prepare_print_job,
+    preview_on_stock,
     read_queue_status,
     submit_print_job,
 )
@@ -147,13 +148,34 @@ def get_queue_status(queue_name: str | None = Query(default=None)) -> QueueStatu
     responses={200: {"content": {"application/pdf": {}}}},
 )
 def generate_label_pdf(profile: LabelProfileInput) -> Response:
-    layout = resolve_preview_layout(profile)
+    state = resolve_state()
+    layout = resolve_print_layout(
+        profile,
+        stock_width_mm=state.stock_width_mm,
+        stock_is_continuous=state.stock_is_continuous,
+        stock_length_mm=state.stock_length_mm,
+    )
+    try:
+        if layout.fit_mode == "cannot_fit":
+            raise HTTPException(status_code=400, detail=layout.message)
+        layout, preview_status = preview_on_stock(state.queue_name, layout)
+    except HTTPException:
+        # Offline/incompatible stock remains editable, explicitly not a
+        # physical print preview. Never create new forms from auto-preview.
+        layout = resolve_preview_layout(profile)
+        preview_status = "design-only"
+
     html = render_label_html(profile, layout)
     pdf_bytes = html_to_pdf_bytes(html)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": 'inline; filename="label.pdf"'},
+        headers={
+            "Content-Disposition": 'inline; filename="label.pdf"',
+            "X-Printpage-Preview": preview_status,
+            "X-Printpage-Width": f"{layout.page_width_mm:.2f}",
+            "X-Printpage-Length": f"{layout.page_height_mm:.2f}",
+        },
     )
 
 
@@ -166,7 +188,7 @@ def print_label(profile: LabelProfileInput) -> PrintJobResult:
         stock_is_continuous=state.stock_is_continuous,
         stock_length_mm=state.stock_length_mm,
     )
-    media_value, cut_value, quality_key, orientation_value = apply_profile_to_printer(
+    media_value, cut_value, quality_key, layout = prepare_print_job(
         state.queue_name, profile, layout
     )
     html = render_label_html(profile, layout)
@@ -181,7 +203,6 @@ def print_label(profile: LabelProfileInput) -> PrintJobResult:
                 profile.quantity,
                 tmp.name,
                 media_value=media_value,
-                orientation_value=orientation_value,
                 cut_value=cut_value,
                 quality_key=quality_key,
                 quality_value=profile.quality,

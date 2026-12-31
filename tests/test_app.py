@@ -17,6 +17,15 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
         printer, "get_queue_ppd",
         lambda queue: Path("tests/fixtures/test-media.ppd").read_text(),
     )
+
+    # Default to design-only previews. Tests exercising a configured printer
+    # supply their own queue responses and never contact the host's CUPS.
+    def offline_queue(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+        if cmd[0] == "lpoptions":
+            return completed(cmd, stderr="Queue unavailable", returncode=1)
+        raise AssertionError(f"Unexpected printer command: {cmd}")
+
+    monkeypatch.setattr(printer, "run_command", offline_queue)
     return TestClient(printpage.app)
 
 

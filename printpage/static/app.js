@@ -4737,6 +4737,7 @@
   var queueStatusIndicator = requireElement(
     "queue-status-indicator"
   );
+  var compactQueueStatus = requireElement("compact-queue-status");
   var queueStatusText = requireElement("queue-status-text");
   var rowList = requireElement("row-list");
   var addRowButton = requireElement("add-row-button");
@@ -4834,7 +4835,12 @@
       isCompactLayout ? previewSlotCompact : previewSlotDesktop
     );
   }
-  function setQueueStatusIndicator(message, state, title = "") {
+  function setQueueStatusIndicator(message, state, title = "", compactMessage = message) {
+    compactQueueStatus.dataset.state = state;
+    compactQueueStatus.title = title;
+    if (compactQueueStatus.textContent !== compactMessage) {
+      compactQueueStatus.textContent = compactMessage;
+    }
     queueStatusIndicator.dataset.state = state;
     queueStatusIndicator.title = title;
     queueStatusText.textContent = message;
@@ -4852,7 +4858,8 @@
     setQueueStatusIndicator(
       message,
       !isOnline ? "offline" : queuedJobs === 0 ? "idle" : "queued",
-      titleParts.join(" ")
+      titleParts.join(" "),
+      !isOnline ? "Offline" : queuedJobs ? `${queuedJobs} Queued` : "Online"
     );
   }
   async function refreshQueueStatus({

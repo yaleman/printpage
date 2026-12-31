@@ -122,3 +122,50 @@ test("phone content tab stacks row list above the active row editor", async ({
 	expect(rowTextBox.y).toBeGreaterThan(rowListBox.y + rowListBox.height - 8);
 	expect(Math.abs(rowTextBox.x - rowListBox.x)).toBeLessThan(24);
 });
+
+for (const [width, height] of [[402, 874], [375, 667], [320, 568]]) {
+	test(`compact editor fits at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height });
+		await expect(page.getByRole("heading", { name: "Label editor" })).toHaveCSS("position", "absolute");
+		await expect(page.getByRole("status", { name: "Print queue" })).toHaveText("Online");
+		await expect(page.locator("#name")).toHaveCSS("font-size", "16px");
+		for (const name of ["Profile", "Content", "Preview"]) {
+			await page.getByRole("button", { name, exact: true }).click();
+			if (name === "Content") {
+				await page.locator("#row-text").fill("W".repeat(42));
+				await expect(page.locator("#row-text")).toHaveCSS("font-size", "16px");
+			}
+			const overflow = await page.evaluate(() => {
+				const boxes = document.querySelectorAll("html, header, header button, main, [data-tab-panel], #row-list, #preview-panel");
+				return Array.from(boxes)
+					.filter((box) => box.clientWidth && (box.scrollWidth > box.clientWidth + 1 ||
+						box.getBoundingClientRect().right > window.innerWidth + 1))
+					.map((box) => box.id || box.tagName);
+			});
+			expect(overflow).toEqual([]);
+		}
+	});
+}
+
+for (const [online, jobs, expected] of [
+	[true, 1, "1 Queued"],
+	[true, 25, "25 Queued"],
+	[false, 0, "Offline"],
+	[false, 1, "Offline"],
+] as const) {
+	test(`compact queue reads ${expected} with ${jobs} jobs`, async ({ page }) => {
+		await page.route("**/api/queue-status**", (route) =>
+			route.fulfill({ json: { queue_name: "Brother_QL700", is_online: online, queued_jobs: jobs } }),
+		);
+		await page.setViewportSize({ width: 402, height: 874 });
+		await page.reload();
+		const compact = page.getByRole("status", { name: "Print queue" });
+		await expect(compact).toHaveText(expected);
+		await expect(page.locator("#print-button")).toBeInViewport({ ratio: 1 });
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await expect(compact).toBeHidden();
+		await expect(page.locator("h1")).toHaveCSS("position", "static");
+		const detail = (online ? "Online" : "Offline") + (jobs ? ` • ${jobs} queued` : "");
+		await expect(page.locator("header #queue-status-text")).toHaveText(detail);
+	});
+}

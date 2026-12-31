@@ -9,7 +9,7 @@
     <script defer src="/static/app.js"></script>
   </head>
   <body class="h-screen overflow-hidden">
-    <div class="flex h-screen flex-col">
+    <div class="flex h-dvh flex-col">
       <header class="app-header">
         <div class="app-header__brand">
           <button
@@ -25,7 +25,9 @@
               <path d="M2.5 12h11"></path>
             </svg>
           </button>
-          <h1 class="app-heading-2">Label editor</h1>
+          <h1 class="app-heading-2 max-lg:sr-only">Label editor</h1>
+          <span id="compact-queue-status" role="status" aria-label="Print queue"
+                data-state="loading" class="queue-indicator font-semibold lg:hidden">Checking...</span>
         </div>
 
         <div id="desktop-profile-slot" class="app-header__profile-slot">
@@ -102,10 +104,10 @@
         </div>
       </aside>
 
-      <main class="min-h-0 flex-1 overflow-hidden p-3">
+      <main class="min-h-0 flex-1 overflow-hidden p-2 lg:p-3">
         <div class="editor-layout">
           <section class="panel-card flex min-h-0 flex-col overflow-hidden">
-            <div class="flex items-center justify-end border-b border-stone-200 px-4 py-3">
+            <div class="flex items-center justify-end border-b border-stone-200 p-2 lg:px-4 lg:py-3">
               <div class="flex gap-1 rounded-lg border border-stone-200 bg-stone-100 p-1">
                 <button
                   type="button"

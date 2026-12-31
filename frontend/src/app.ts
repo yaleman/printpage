@@ -147,6 +147,7 @@ const previewMeta = requireElement<HTMLElement>("preview-meta");
 const queueStatusIndicator = requireElement<HTMLElement>(
 	"queue-status-indicator",
 );
+const compactQueueStatus = requireElement<HTMLElement>("compact-queue-status");
 const queueStatusText = requireElement<HTMLElement>("queue-status-text");
 const rowList = requireElement<HTMLElement>("row-list");
 const addRowButton = requireElement<HTMLButtonElement>("add-row-button");
@@ -257,7 +258,13 @@ function setQueueStatusIndicator(
 	message: string,
 	state: "loading" | "idle" | "queued" | "offline" | "error",
 	title = "",
+	compactMessage = message,
 ): void {
+	compactQueueStatus.dataset.state = state;
+	compactQueueStatus.title = title;
+	if (compactQueueStatus.textContent !== compactMessage) {
+		compactQueueStatus.textContent = compactMessage;
+	}
 	queueStatusIndicator.dataset.state = state;
 	queueStatusIndicator.title = title;
 	queueStatusText.textContent = message;
@@ -284,6 +291,7 @@ function renderQueueStatus(status: QueueStatus): void {
 		message,
 		!isOnline ? "offline" : queuedJobs === 0 ? "idle" : "queued",
 		titleParts.join(" "),
+		!isOnline ? "Offline" : queuedJobs ? `${queuedJobs} Queued` : "Online",
 	);
 }
 

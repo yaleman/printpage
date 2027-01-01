@@ -14,6 +14,7 @@ This repository is a small FastAPI app for generating Brother label PDFs and sen
 
 ## Working Rules
 
+- Use short, descriptive names for branches, commits, pull requests, and workflow runs. Never include AI assistant names, branding, or tool-generated prefixes in these names. Check the generated merge commit title and body before merging.
 - Prefer simple, direct changes over new abstractions.
 - Refactor to reduce sprawl when touching code, but do not redesign the app unless asked.
 - Do not plan for backwards compatibility unless explicitly required.
